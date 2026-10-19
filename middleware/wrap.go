@@ -6,6 +6,7 @@ package middleware
 
 import (
 	"net/http"
+	"slices"
 )
 
 // Wrapper wraps the [http.Handler] next with additional logic.
@@ -13,12 +14,12 @@ type Wrapper func(next http.Handler) http.Handler
 
 // Wrap [http.Handler] h with additional logic via the provided [Wrapper]s.
 func Wrap(h http.Handler, wrap ...Wrapper) http.Handler {
-	for i := len(wrap) - 1; i >= 0; i-- {
-		if wrap[i] == nil {
+	for _, w := range slices.Backward(wrap) {
+		if w == nil {
 			continue
 		}
 
-		h = wrap[i](h)
+		h = w(h)
 	}
 	return h
 }

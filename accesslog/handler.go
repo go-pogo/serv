@@ -25,7 +25,7 @@ var _ http.Handler = (*handler)(nil)
 type handler struct {
 	log     Logger
 	next    http.Handler
-	traffic int64
+	traffic atomic.Int64
 }
 
 // NewHandler wraps a [http.Handler] so it's request and response details are
@@ -53,8 +53,8 @@ func (h *handler) ServeHTTP(wri http.ResponseWriter, req *http.Request) {
 
 	var det Details
 	det.StartTime = time.Now()
-	det.RequestCount = atomic.AddInt64(&h.traffic, 1)
-	defer atomic.AddInt64(&h.traffic, -1)
+	det.RequestCount = h.traffic.Add(1)
+	defer h.traffic.Add(-1)
 
 	met := httpsnoop.CaptureMetrics(h.next, wri, req)
 	if settings.shouldIgnore {
@@ -104,4 +104,4 @@ func (*noopCtx) Done() <-chan struct{} { return nil }
 
 func (*noopCtx) Err() error { return nil }
 
-func (c *noopCtx) Value(key interface{}) interface{} { return c.parent.Value(key) }
+func (c *noopCtx) Value(key any) any { return c.parent.Value(key) }
