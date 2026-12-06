@@ -2,7 +2,6 @@ serv
 ====
 [![Latest release][latest-release-img]][latest-release-url]
 [![Build status][build-status-img]][build-status-url]
-[![Go Report Card][report-img]][report-url]
 [![Documentation][doc-img]][doc-url]
 
 [latest-release-img]: https://img.shields.io/github/release/go-pogo/serv.svg?label=latest
@@ -12,10 +11,6 @@ serv
 [build-status-img]: https://github.com/go-pogo/serv/actions/workflows/test.yml/badge.svg
 
 [build-status-url]: https://github.com/go-pogo/serv/actions/workflows/test.yml
-
-[report-img]: https://goreportcard.com/badge/github.com/go-pogo/serv
-
-[report-url]: https://goreportcard.com/report/github.com/go-pogo/serv
 
 [doc-img]: https://godoc.org/github.com/go-pogo/serv?status.svg
 
