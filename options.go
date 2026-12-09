@@ -34,9 +34,9 @@ func With(opts []Option) Option {
 
 const panicNilLogger = "serv.WithLogger: Logger should not be nil"
 
-// WithLogger adds a [ServerLogger] to the [Server]. It is also set the internal
-// [http.Server.ErrorLog] if [ServerLogger] log implements [ErrorLoggerProvider].
-func WithLogger(log ServerLogger) Option {
+// WithLogger adds a [Logger] to the [Server]. It is also set the internal
+// [http.Server.ErrorLog] if [Logger] log implements [ErrorLoggerProvider].
+func WithLogger(log Logger) Option {
 	return optionFunc(func(srv *Server) error {
 		if log == nil {
 			panic(panicNilLogger)
@@ -52,13 +52,9 @@ func WithLogger(log ServerLogger) Option {
 	})
 }
 
-// WithDefaultLogger adds a default [ServerLogger] to the [Server] using
+// WithDefaultLogger adds a default [Logger] to the [Server] using
 // [WithLogger] with [DefaultLogger].
 func WithDefaultLogger() Option { return WithLogger(DefaultLogger()) }
-
-func slogErrorLogger(l *slog.Logger) *log.Logger {
-	return slog.NewLogLogger(l.Handler(), slog.LevelError)
-}
 
 func WithErrorLogger(l *slog.Logger) Option {
 	return optionFunc(func(srv *Server) error {
@@ -69,6 +65,10 @@ func WithErrorLogger(l *slog.Logger) Option {
 		}
 		return nil
 	})
+}
+
+func slogErrorLogger(l *slog.Logger) *log.Logger {
+	return slog.NewLogLogger(l.Handler(), slog.LevelError)
 }
 
 // WithName adds the [Server]'s name as value to the [http.Request]'s context

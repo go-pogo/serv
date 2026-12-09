@@ -13,7 +13,7 @@ import (
 
 func TestNewLogger(t *testing.T) {
 	t.Run("nil", func(t *testing.T) {
-		assert.PanicsWithValue(t, panicNewNilLogger, func() { _ = NewLogger(nil) })
+		assert.PanicsWithValue(t, panicNilSlogger, func() { _ = NewLogger(nil) })
 	})
 }
 
