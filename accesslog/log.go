@@ -18,11 +18,11 @@ type Logger interface {
 	LogAccess(ctx context.Context, det Details, req *http.Request)
 }
 
-const panicNewNilLogger = "accesslog.NewLogger: slog.Logger should not be nil"
+const panicNilSlogger = "accesslog.NewLogger: slog.Logger should not be nil"
 
 func NewLogger(l *slog.Logger) Logger {
 	if l == nil {
-		panic(panicNewNilLogger)
+		panic(panicNilSlogger)
 	}
 	return &logger{l}
 }
@@ -32,19 +32,12 @@ func DefaultLogger() Logger { return &logger{slog.Default()} }
 type logger struct{ *slog.Logger }
 
 func (l *logger) LogAccess(ctx context.Context, det Details, req *http.Request) {
-	attrs := make([]any, 0, 5)
-
-	// keep matching attributes in sync with serv.Logger.LogError!
-	if det.ServerName != "" {
-		attrs = append(attrs, slog.String("server", det.ServerName))
-	}
-	if det.HandlerName != "" {
-		attrs = append(attrs, slog.String("handler", det.HandlerName))
-	}
-	if det.RequestID != "" {
-		attrs = append(attrs, slog.String("request_id", det.RequestID))
-	}
-	attrs = append(attrs,
+	l.LogAttrs(ctx, slog.LevelInfo, Message,
+		slog.Attr{
+			Key:   "serv",
+			Value: det.Info.LogValue(),
+		},
+		// keep matching attributes in sync with serv.Logger.LogError!
 		slog.GroupAttrs("request",
 			slog.String("method", req.Method),
 			slog.String("proto", req.Proto),
@@ -55,8 +48,6 @@ func (l *logger) LogAccess(ctx context.Context, det Details, req *http.Request) 
 		slog.Int64("bytes_written", det.BytesWritten),
 		slog.Duration("duration", det.Duration),
 	)
-
-	l.InfoContext(ctx, Message, attrs...)
 }
 
 func NopLogger() Logger { return new(nopLogger) }

@@ -6,16 +6,34 @@ package serv
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 )
 
 type ctxInfoKey struct{}
 
+var _ slog.LogValuer = (*Info)(nil)
+
 type Info struct {
 	ServerName  string
 	HandlerName string
 	RequestID   string
+}
+
+func (i Info) LogValue() slog.Value {
+	attrs := make([]slog.Attr, 0, 3)
+
+	if i.ServerName != "" {
+		attrs = append(attrs, slog.String("server", i.ServerName))
+	}
+	if i.HandlerName != "" {
+		attrs = append(attrs, slog.String("handler", i.HandlerName))
+	}
+	if i.RequestID != "" {
+		attrs = append(attrs, slog.String("request_id", i.RequestID))
+	}
+	return slog.GroupValue(attrs...)
 }
 
 // ContextWithInfo adds an Info value to the context. It returns a derived

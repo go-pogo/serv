@@ -5,75 +5,68 @@
 package serv
 
 import (
+	"io"
 	"log"
 	"log/slog"
 	"net/http"
 )
 
-// ServerLogger logs a [Server]'s lifecycle events.
-type ServerLogger interface {
+// Logger logs a [Server]'s lifecycle events.
+type Logger interface {
+	RequestErrorLogger
+	ErrorLoggerProvider
+
 	LogServerStart(name, addr string)
 	LogServerStartTLS(name, addr, certFile, keyFile string)
 	LogServerShutdown(name string)
 	LogServerClose(name string)
 }
 
-// NopLogger returns a [ServerLogger] that does nothing.
-func NopLogger() ServerLogger { return new(nopLogger) }
-
-type nopLogger struct{}
-
-func (*nopLogger) LogServerStart(_, _ string)          {}
-func (*nopLogger) LogServerStartTLS(_, _, _, _ string) {}
-func (*nopLogger) LogServerShutdown(string)            {}
-func (*nopLogger) LogServerClose(string)               {}
+type RequestErrorLogger interface {
+	LogError(req *http.Request, err error)
+}
 
 type ErrorLoggerProvider interface {
 	ErrorLogger() *log.Logger
 }
 
-var (
-	_ ServerLogger        = (*Logger)(nil)
-	_ ErrorLoggerProvider = (*Logger)(nil)
-)
-
-type Logger struct {
+type logger struct {
 	*slog.Logger
 	errLogger *log.Logger
 }
 
-const panicNewNilLogger = "serv.NewLogger: slog.Logger should not be nil"
+const panicNilSlogger = "serv.NewLogger: slog.Logger should not be nil"
 
-// NewLogger returns an [ErrorLogger] that uses a [slog.Logger] to log the
+// NewLogger returns a [Logger] that uses a [slog.Logger] to log the
 // [Server]'s lifecycle events.
-func NewLogger(l *slog.Logger) *Logger {
+func NewLogger(l *slog.Logger) Logger {
 	if l == nil {
-		panic(panicNewNilLogger)
+		panic(panicNilSlogger)
 	}
 	return newLogger(l)
 }
 
 // DefaultLogger returns an [ErrorLogger] that uses [slog.Default] to log the
 // [Server]'s lifecycle events.
-func DefaultLogger() *Logger { return newLogger(slog.Default()) }
+func DefaultLogger() Logger { return newLogger(slog.Default()) }
 
-func newLogger(l *slog.Logger) *Logger {
-	return &Logger{
+func newLogger(l *slog.Logger) *logger {
+	return &logger{
 		Logger:    l,
-		errLogger: slogErrorLogger(l),
+		errLogger: slogErrorLogger(l), // todo: lazy var sync.OnceValue/sync.Once
 	}
 }
 
-func (l *Logger) ErrorLogger() *log.Logger { return l.errLogger }
+func (l *logger) ErrorLogger() *log.Logger { return l.errLogger }
 
-func (l *Logger) LogServerStart(name, addr string) {
+func (l *logger) LogServerStart(name, addr string) {
 	l.Info("server starting",
 		slog.String("name", name),
 		slog.String("addr", addr),
 	)
 }
 
-func (l *Logger) LogServerStartTLS(name, addr, certFile, keyFile string) {
+func (l *logger) LogServerStartTLS(name, addr, certFile, keyFile string) {
 	l.Info("server starting using TLS",
 		slog.String("name", name),
 		slog.String("addr", addr),
@@ -82,11 +75,11 @@ func (l *Logger) LogServerStartTLS(name, addr, certFile, keyFile string) {
 	)
 }
 
-func (l *Logger) LogServerShutdown(name string) {
+func (l *logger) LogServerShutdown(name string) {
 	l.Info("server shutting down", slog.String("name", name))
 }
 
-func (l *Logger) LogServerClose(name string) {
+func (l *logger) LogServerClose(name string) {
 	l.Info("server closing", slog.String("name", name))
 }
 
@@ -95,7 +88,7 @@ func (l *Logger) LogServerClose(name string) {
 // Additional attributes that are logged are the server's name, handler's name
 // and id of the request, when any of these are available from the provided
 // context.
-func (l *Logger) LogError(req *http.Request, err error) {
+func (l *logger) LogError(req *http.Request, err error) {
 	if err == nil {
 		return
 	}
@@ -105,21 +98,17 @@ func (l *Logger) LogError(req *http.Request, err error) {
 		return
 	}
 
-	attrs := make([]any, 0, 5)
+	attrs := make([]slog.Attr, 0, 5)
 	attrs = append(attrs, slog.Any("err", err))
 
-	// keep matching attributes in sync with accesslog.logger.LogAccess!
 	if info := InfoFromContext(ctx); info != nil {
-		if info.ServerName != "" {
-			attrs = append(attrs, slog.String("server", info.ServerName))
-		}
-		if info.HandlerName != "" {
-			attrs = append(attrs, slog.String("handler", info.HandlerName))
-		}
-		if info.RequestID != "" {
-			attrs = append(attrs, slog.String("request_id", info.RequestID))
-		}
+		attrs = append(attrs, slog.Attr{
+			Key:   "serv",
+			Value: info.LogValue(),
+		})
 	}
+
+	// keep matching attributes in sync with accesslog.logger.LogAccess!
 	attrs = append(attrs, slog.GroupAttrs("request",
 		slog.String("method", req.Method),
 		slog.String("proto", req.Proto),
@@ -127,5 +116,21 @@ func (l *Logger) LogError(req *http.Request, err error) {
 		slog.String("remote_addr", RemoteAddr(req)),
 	))
 
-	l.ErrorContext(ctx, "request handler error", attrs...)
+	l.LogAttrs(ctx, slog.LevelError, "request handler error", attrs...)
 }
+
+// NopLogger returns a [Logger] that discards logging.
+func NopLogger() Logger { return new(nopLogger) }
+
+type nopLogger struct{}
+
+func (l *nopLogger) ErrorLogger() *log.Logger {
+	return log.New(io.Discard, "", 0)
+}
+
+func (*nopLogger) LogServerStart(_, _ string)          {}
+func (*nopLogger) LogServerStartTLS(_, _, _, _ string) {}
+func (*nopLogger) LogServerShutdown(string)            {}
+func (*nopLogger) LogServerClose(string)               {}
+
+func (*nopLogger) LogError(_ *http.Request, _ error) {}

@@ -48,7 +48,7 @@ type Server struct {
 	Handler http.Handler
 
 	mut   sync.RWMutex
-	log   ServerLogger
+	log   Logger
 	name  string
 	state State
 }
