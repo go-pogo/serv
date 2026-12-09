@@ -44,6 +44,7 @@ func WriteJSONError(wri http.ResponseWriter, err error) error {
 		return errors.WithStack(writeErr)
 	}
 
-	wri.WriteHeader(errors.GetStatusCodeOr(err, http.StatusInternalServerError))
+	wri.WriteHeader(http.StatusInternalServerError)
+	//wri.WriteHeader(httperr.StatusCodeOr(err, http.StatusInternalServerError))
 	return nil
 }
