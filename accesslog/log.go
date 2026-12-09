@@ -32,21 +32,15 @@ func DefaultLogger() Logger { return &logger{slog.Default()} }
 type logger struct{ *slog.Logger }
 
 func (l *logger) LogAccess(ctx context.Context, det Details, req *http.Request) {
-	l.LogAttrs(ctx, slog.LevelInfo, Message,
-		slog.Attr{
-			Key:   "serv",
-			Value: det.Info.LogValue(),
-		},
+	l.LogAttrs(ctx, slog.LevelInfo, Message, append(
+		det.LogValue().Group(),
 		// keep matching attributes in sync with serv.Logger.LogError!
 		slog.GroupAttrs("request",
 			slog.String("method", req.Method),
 			slog.String("proto", req.Proto),
 			slog.String("uri", serv.RequestURI(req)),
 			slog.String("remote_addr", serv.RemoteAddr(req)),
-		),
-		slog.Int("status_code", det.StatusCode),
-		slog.Int64("bytes_written", det.BytesWritten),
-		slog.Duration("duration", det.Duration),
+		))...,
 	)
 }
 

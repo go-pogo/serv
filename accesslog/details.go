@@ -5,6 +5,7 @@
 package accesslog
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -33,6 +34,19 @@ type Details struct {
 	// RequestCount is the amount of open requests during the execution of the
 	// handler.
 	RequestCount int64
+}
+
+func (d Details) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.Attr{
+			Key:   "serv",
+			Value: d.Info.LogValue(),
+		},
+		slog.Int("status_code", d.StatusCode),
+		slog.Int64("bytes_written", d.BytesWritten),
+		slog.Duration("duration", d.Duration),
+		slog.Int64("requests", d.RequestCount),
+	)
 }
 
 // RemoteAddr returns a sanitized remote address from the [http.Request].
