@@ -18,7 +18,6 @@ func Wrap(h http.Handler, wrap ...Wrapper) http.Handler {
 		if w == nil {
 			continue
 		}
-
 		h = w(h)
 	}
 	return h
