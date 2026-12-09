@@ -6,7 +6,6 @@ package accesslog
 
 import (
 	"log/slog"
-	"net/http"
 	"time"
 
 	"github.com/go-pogo/serv"
@@ -47,27 +46,4 @@ func (d Details) LogValue() slog.Value {
 		slog.Duration("duration", d.Duration),
 		slog.Int64("requests", d.RequestCount),
 	)
-}
-
-// RemoteAddr returns a sanitized remote address from the [http.Request].
-// Add [middleware.RealIP] middleware to your [http.Handler] to handle (proxy)
-// forwarded traffic.
-//
-// Deprecated: use serv.RemoteAddr instead.
-func RemoteAddr(r *http.Request) string { return serv.RemoteAddr(r) }
-
-// RequestURI
-// https://www.rfc-editor.org/rfc/rfc7540#section-8.3
-//
-// Deprecated: use serv.RequestURI instead.
-func RequestURI(r *http.Request) string { return serv.RequestURI(r) }
-
-// Username returns a username when available in the request's url.
-//
-// Deprecated: will be removed in future releases.
-func Username(r *http.Request) string {
-	if r.URL != nil {
-		return r.URL.User.Username()
-	}
-	return ""
 }
