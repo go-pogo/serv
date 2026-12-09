@@ -5,7 +5,9 @@
 package httperr
 
 import (
+	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/go-pogo/errors"
@@ -23,9 +25,13 @@ func TestWrap(t *testing.T) {
 		const wantErr errors.Msg = "some panic"
 		haveErr := Wrap(func(_ http.ResponseWriter, _ *http.Request) {
 			panic(wantErr)
-		}).ServeHTTPError(nil, nil)
+		}).ServeHTTPError(
+			nil,
+			httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil),
+		)
 
-		// todo: in toekomst PanicError.Value testen
-		assert.Contains(t, haveErr.Error(), wantErr.String())
+		var panicErr *errors.PanicError
+		assert.ErrorAs(t, haveErr, &panicErr)
+		assert.Equal(t, wantErr, panicErr.Value)
 	})
 }

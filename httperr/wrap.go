@@ -5,6 +5,7 @@
 package httperr
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-pogo/errors"
@@ -20,7 +21,14 @@ func Wrap(next http.HandlerFunc) Handler {
 	}
 	return HandlerFunc(func(wri http.ResponseWriter, req *http.Request) (err error) {
 		defer errors.CatchPanic(&err)
-		next.ServeHTTP(wri, req)
+
+		val := new(ctxError)
+		ctx := context.WithValue(req.Context(), ctxErrorKey{}, val)
+		next.ServeHTTP(wri, req.WithContext(ctx))
+
+		if val.error != nil {
+			err = val.error
+		}
 		return
 	})
 }
