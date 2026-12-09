@@ -6,6 +6,7 @@ package serv
 
 import (
 	"fmt"
+	"strings"
 )
 
 type State uint32
@@ -52,8 +53,35 @@ type InvalidStateError struct {
 	State State
 }
 
-func (u InvalidStateError) Unwrap() error { return u.Err }
+func (e *InvalidStateError) Unwrap() error { return e.Err }
 
-func (u InvalidStateError) Error() string {
-	return "unexpected state: " + u.State.String()
+func (e *InvalidStateError) Error() string {
+	var b strings.Builder
+	_, _ = b.WriteString("invalid state: ")
+	_, _ = b.WriteString(e.State.String())
+
+	if e.Err != nil {
+		_, _ = b.WriteString(": ")
+		_, _ = b.WriteString(e.Err.Error())
+	}
+
+	return b.String()
+}
+
+func (e *InvalidStateError) GoString() string {
+	var b strings.Builder
+	_, _ = b.WriteString(`serv.InvalidStateError{State: "`)
+	_, _ = b.WriteString(e.State.String())
+	_, _ = b.WriteString(`", Err: `)
+
+	if x, ok := e.Err.(fmt.GoStringer); ok {
+		_, _ = b.WriteString(x.GoString())
+	} else {
+		_, _ = b.WriteString(`"`)
+		_, _ = b.WriteString(e.Err.Error())
+		_, _ = b.WriteString(`"`)
+	}
+
+	_, _ = b.WriteString("}")
+	return b.String()
 }
