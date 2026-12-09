@@ -5,7 +5,6 @@
 package httperr
 
 import (
-	"context"
 	"log"
 	"log/slog"
 	"net/http"
@@ -14,7 +13,9 @@ import (
 	"testing"
 
 	"github.com/go-pogo/errors"
+	"github.com/go-pogo/serv"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandleError(t *testing.T) {
@@ -42,19 +43,22 @@ func TestHandleError(t *testing.T) {
 		var out strings.Builder
 		logger := slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{}))
 
-		srv := httptest.NewServer(HandleError(handler, Log(logger)))
+		srv := httptest.NewServer(HandleError(handler, Log(func(req *http.Request, err error) {
+			logger.ErrorContext(req.Context(), err.Error())
+		})))
 		_, _ = srv.Client().Get(srv.URL)
 		srv.Close()
 
 		have := out.String()
 		assert.Contains(t, have, `level=ERROR`)
-		assert.Contains(t, have, `msg="handler error"`)
-		assert.Contains(t, have, `err="some error"`)
+		assert.Contains(t, have, `msg="some error"`)
 	})
 
 	t.Run("with err handler", func(t *testing.T) {
 		var have error
-		h := func(_ context.Context, err error) { have = err }
+		h := func(_ http.ResponseWriter, _ *http.Request, err error) {
+			have = err
+		}
 
 		srv := httptest.NewServer(HandleError(handler, h))
 		_, _ = srv.Client().Get(srv.URL)
@@ -68,4 +72,9 @@ func TestHandleError(t *testing.T) {
 			HandleError(nil, nil)
 		})
 	})
+}
+
+func TestLog(t *testing.T) {
+	_ = Log(serv.DefaultLogger().LogError)
+	require.True(t, true)
 }
